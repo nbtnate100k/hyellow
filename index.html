@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Support Screen View</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent2: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      padding: 20px;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    h1, h2 { margin: 0 0 10px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; }
+
+    p { margin: 8px 0; }
+    .muted { color: var(--muted); }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    input {
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+
+    input.pin {
+      width: 110px;
+      font-size: 22px;
+      letter-spacing: 4px;
+      text-align: center;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    button.good {
+      background: var(--accent2);
+      border-color: var(--accent2);
+      color: white;
+    }
+
+    button.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: white;
+    }
+
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .pin-pill {
+      display: inline-block;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 28px;
+      letter-spacing: 6px;
+      font-family: Consolas, monospace;
+      margin: 6px 0;
+    }
+
+    .status {
+      margin-top: 8px;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    .error { color: #fca5a5; }
+    .ok { color: #86efac; }
+    .hidden { display: none; }
+
+    .link-box {
+      padding: 8px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      word-break: break-all;
+      background: #0b1220;
+    }
+
+    video {
+      margin-top: 10px;
+      width: 100%;
+      max-height: 70vh;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #000;
+    }
+
+    code {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 6px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card" id="setupCard">
+      <h2>Setup needed (one time)</h2>
+      <p class="muted">
+        Edit this file and paste your Firebase config values in <code>firebaseConfig</code>.
+        Then deploy this <code>index.html</code> on GitHub Pages.
+      </p>
+    </section>
+
+    <section class="card" id="agentSection">
+      <h1>Support Dashboard</h1>
+      <p class="muted">
+        Use only with clear customer permission. This is view-only screen sharing.
+      </p>
+
+      <hr />
+      <h2>1) Create a session</h2>
+      <div class="row">
+        <button class="primary" id="createSessionBtn">Create session</button>
+      </div>
+      <div id="createResult" class="hidden">
+        <p>PIN (you enter this on your laptop):</p>
+        <div class="pin-pill" id="createdPin">0000</div>
+        <p>Link to send to phone:</p>
+        <div class="link-box" id="hostLink"></div>
+        <div class="row">
+          <button id="copyLinkBtn">Copy link</button>
+        </div>
+      </div>
+      <p class="status" id="createStatus"></p>
+
+      <hr />
+      <h2>2) View customer screen</h2>
+      <div class="row">
+        <input class="pin" id="viewerPinInput" maxlength="4" inputmode="numeric" placeholder="0000" />
+        <button class="good" id="viewerConnectBtn">Connect</button>
+        <button class="danger hidden" id="viewerDisconnectBtn">Disconnect</button>
+      </div>
+      <p class="status" id="viewerStatus"></p>
+      <video id="viewerVideo" autoplay playsinline muted></video>
+    </section>
+
+    <section class="card hidden" id="hostSection">
+      <h1>Share your screen</h1>
+      <p class="muted" id="hostHelpText">
+        Continue only if you asked for support and agree to share your screen.
+        You can stop sharing any time.
+      </p>
+      <div class="row">
+        <button class="primary" id="startHostBtn">Start sharing</button>
+        <button class="good hidden" id="startCameraBtn">Share camera (iPhone fallback)</button>
+        <button class="danger" id="stopHostBtn" disabled>Stop</button>
+      </div>
+      <p class="status" id="hostStatus"></p>
+      <video id="hostPreview" autoplay playsinline muted></video>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      get,
+      set,
+      update,
+      push,
+      onValue,
+      onChildAdded,
+      remove
+    } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-database.js";
+
+    // Paste your Firebase web app config here.
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const SESSION_TTL_MS = 30 * 60 * 1000;
+    const RTC_CONFIG = {
+      iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }]
+    };
+
+    const setupCard = document.getElementById("setupCard");
+    const agentSection = document.getElementById("agentSection");
+    const hostSection = document.getElementById("hostSection");
+
+    const createSessionBtn = document.getElementById("createSessionBtn");
+    const createResult = document.getElementById("createResult");
+    const createdPin = document.getElementById("createdPin");
+    const hostLinkEl = document.getElementById("hostLink");
+    const copyLinkBtn = document.getElementById("copyLinkBtn");
+    const createStatus = document.getElementById("createStatus");
+
+    const viewerPinInput = document.getElementById("viewerPinInput");
+    const viewerConnectBtn = document.getElementById("viewerConnectBtn");
+    const viewerDisconnectBtn = document.getElementById("viewerDisconnectBtn");
+    const viewerStatus = document.getElementById("viewerStatus");
+    const viewerVideo = document.getElementById("viewerVideo");
+
+    const startHostBtn = document.getElementById("startHostBtn");
+    const startCameraBtn = document.getElementById("startCameraBtn");
+    const stopHostBtn = document.getElementById("stopHostBtn");
+    const hostStatus = document.getElementById("hostStatus");
+    const hostPreview = document.getElementById("hostPreview");
+    const hostHelpText = document.getElementById("hostHelpText");
+
+    const params = new URLSearchParams(location.search);
+    const role = params.get("role");
+    const hostPin = cleanPin(params.get("pin"));
+    const hostSid = params.get("sid") || "";
+
+    let latestHostLink = "";
+
+    let viewerPc = null;
+    let viewerWsUnsubs = [];
+    let viewerConnectedPin = "";
+
+    let hostPc = null;
+    let hostStream = null;
+    let hostUnsubs = [];
+
+    function setStatus(el, msg, kind = "") {
+      el.className = "status";
+      if (kind) el.classList.add(kind);
+      el.textContent = msg;
+    }
+
+    function hasFirebaseConfig() {
+      return !Object.values(firebaseConfig).some((v) => String(v).includes("YOUR_"));
+    }
+
+    function cleanPin(value) {
+      const digits = String(value || "").replace(/\D/g, "").slice(0, 4);
+      return digits.length === 4 ? digits : "";
+    }
+
+    function randomPin() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function randomSid() {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function isExpired(createdAt) {
+      return !createdAt || Date.now() - Number(createdAt) > SESSION_TTL_MS;
+    }
+
+    function sessionRef(pin) {
+      return ref(db, `sessions/${pin}`);
+    }
+
+    function basePageUrl() {
+      return `${location.origin}${location.pathname}`;
+    }
+
+    function disableAllButtons(disabled) {
+      [
+        createSessionBtn,
+        copyLinkBtn,
+        viewerConnectBtn,
+        viewerDisconnectBtn,
+        startHostBtn,
+        startCameraBtn,
+        stopHostBtn
+      ].forEach((b) => {
+        if (b) b.disabled = disabled;
+      });
+    }
+
+    function canShareDisplay() {
+      return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    }
+
+    function isIOSLike() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+
+    function showAgentMode() {
+      agentSection.classList.remove("hidden");
+      hostSection.classList.add("hidden");
+    }
+
+    function showHostMode() {
+      agentSection.classList.add("hidden");
+      hostSection.classList.remove("hidden");
+    }
+
+    async function createSession() {
+      createSessionBtn.disabled = true;
+      setStatus(createStatus, "Creating session...");
+
+      try {
+        let pin = "";
+        let tries = 0;
+
+        while (tries < 40) {
+          tries += 1;
+          const candidate = randomPin();
+          const snap = await get(sessionRef(candidate));
+          if (!snap.exists() || isExpired(snap.val()?.createdAt)) {
+            pin = candidate;
+            break;
+          }
+        }
+
+        if (!pin) throw new Error("Could not allocate PIN, try again.");
+
+        const sid = randomSid();
+        await set(sessionRef(pin), {
+          sid,
+          createdAt: Date.now(),
+          status: "created"
+        });
+
+        const hostUrl = `${basePageUrl()}?role=host&pin=${encodeURIComponent(pin)}&sid=${encodeURIComponent(sid)}`;
+        latestHostLink = hostUrl;
+
+        createdPin.textContent = pin;
+        hostLinkEl.textContent = hostUrl;
+        createResult.classList.remove("hidden");
+        setStatus(createStatus, "Session created. Send the link to the phone.", "ok");
+      } catch (err) {
+        setStatus(createStatus, err.message || "Failed to create session.", "error");
+      } finally {
+        createSessionBtn.disabled = false;
+      }
+    }
+
+    async function copyHostLink() {
+      if (!latestHostLink) return;
+      try {
+        await navigator.clipboard.writeText(latestHostLink);
+        setStatus(createStatus, "Link copied.", "ok");
+      } catch (_) {
+        prompt("Copy this link:", latestHostLink);
+      }
+    }
+
+    function closeViewer() {
+      viewerWsUnsubs.forEach((u) => {
+        try { u(); } catch (_) {}
+      });
+      viewerWsUnsubs = [];
+      if (viewerPc) {
+        try { viewerPc.close(); } catch (_) {}
+      }
+      viewerPc = null;
+      viewerConnectedPin = "";
+      viewerDisconnectBtn.classList.add("hidden");
+      viewerConnectBtn.disabled = false;
+    }
+
+    async function connectViewer() {
+      if (viewerPc) return;
+      const pin = cleanPin(viewerPinInput.value);
+      if (!pin) {
+        setStatus(viewerStatus, "Enter a valid 4-digit PIN.", "error");
+        return;
+      }
+
+      viewerConnectBtn.disabled = true;
+      setStatus(viewerStatus, "Checking session...");
+
+      try {
+        const rootSnap = await get(sessionRef(pin));
+        if (!rootSnap.exists()) throw new Error("No active session for this PIN.");
+
+        const session = rootSnap.val();
+        if (!session.sid) throw new Error("Session data is invalid.");
+        if (isExpired(session.createdAt)) throw new Error("Session expired. Create a new one.");
+
+        viewerConnectedPin = pin;
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        viewerPc = pc;
+        viewerDisconnectBtn.classList.remove("hidden");
+
+        pc.ontrack = (ev) => {
+          viewerVideo.srcObject = ev.streams[0];
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === "connected") {
+            setStatus(viewerStatus, "Connected. You can see the phone screen.", "ok");
+          }
+          if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+            setStatus(viewerStatus, "Disconnected.", "error");
+          }
+        };
+
+        pc.onicecandidate = async (ev) => {
+          if (!ev.candidate) return;
+          await push(ref(db, `sessions/${pin}/viewerCandidates`), ev.candidate.toJSON());
+        };
+
+        const unSubHostCandidates = onChildAdded(
+          ref(db, `sessions/${pin}/hostCandidates`),
+          async (snap) => {
+            const c = snap.val();
+            if (!c || !viewerPc) return;
+            try {
+              await viewerPc.addIceCandidate(new RTCIceCandidate(c));
+            } catch (_) {}
+          }
+        );
+
+        let acceptedOffer = false;
+        const unSubOffer = onValue(ref(db, `sessions/${pin}/offer`), async (snap) => {
+          if (acceptedOffer || !viewerPc) return;
+          const offer = snap.val();
+          if (!offer?.type || !offer?.sdp) return;
+
+          acceptedOffer = true;
+          setStatus(viewerStatus, "Offer received. Connecting...");
+          await viewerPc.setRemoteDescription(new RTCSessionDescription(offer));
+          const answer = await viewerPc.createAnswer();
+          await viewerPc.setLocalDescription(answer);
+          await set(ref(db, `sessions/${pin}/answer`), {
+            type: viewerPc.localDescription.type,
+            sdp: viewerPc.localDescription.sdp
+          });
+        });
+
+        viewerWsUnsubs.push(unSubHostCandidates, unSubOffer);
+        setStatus(viewerStatus, "Waiting for customer to start sharing...");
+      } catch (err) {
+        closeViewer();
+        setStatus(viewerStatus, err.message || "Could not connect.", "error");
+      }
+    }
+
+    async function startHosting(captureMode = "display") {
+      if (hostPc) return;
+      startHostBtn.disabled = true;
+      startCameraBtn.disabled = true;
+      setStatus(hostStatus, "Validating session...");
+
+      try {
+        if (!hostPin || !hostSid) throw new Error("Invalid link.");
+        const snap = await get(sessionRef(hostPin));
+        if (!snap.exists()) throw new Error("Session not found.");
+        const session = snap.val();
+        if (session.sid !== hostSid) throw new Error("Session key mismatch.");
+        if (isExpired(session.createdAt)) throw new Error("Session expired.");
+
+        if (!navigator.mediaDevices) {
+          throw new Error("This browser does not support media capture.");
+        }
+
+        if (captureMode === "display") {
+          if (!navigator.mediaDevices.getDisplayMedia) {
+            throw new Error("Screen sharing is not supported in this browser.");
+          }
+          hostStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false
+          });
+        } else {
+          if (!navigator.mediaDevices.getUserMedia) {
+            throw new Error("Camera sharing is not supported in this browser.");
+          }
+          hostStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+          });
+        }
+        hostPreview.srcObject = hostStream;
+
+        hostStream.getVideoTracks()[0].onended = async () => {
+          await stopHosting(true);
+        };
+
+        await remove(ref(db, `sessions/${hostPin}/offer`));
+        await remove(ref(db, `sessions/${hostPin}/answer`));
+        await remove(ref(db, `sessions/${hostPin}/hostCandidates`));
+        await remove(ref(db, `sessions/${hostPin}/viewerCandidates`));
+        await update(sessionRef(hostPin), { status: "hosting", createdAt: Date.now() });
+
+        const pc = new RTCPeerConnection(RTC_CONFIG);
+        hostPc = pc;
+        stopHostBtn.disabled = false;
+
+        hostStream.getTracks().forEach((track) => {
+          pc.addTrack(track, hostStream);
+        });
+
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === "connected") {
+            setStatus(hostStatus, "Support connected and viewing.", "ok");
+          }
+          if (["failed", "disconnected", "closed"].includes(pc.connectionState)) {
+            setStatus(hostStatus, "Connection ended.", "error");
+          }
+        };
+
+        pc.onicecandidate = async (ev) => {
+          if (!ev.candidate) return;
+          await push(ref(db, `sessions/${hostPin}/hostCandidates`), ev.candidate.toJSON());
+        };
+
+        const unSubAnswer = onValue(ref(db, `sessions/${hostPin}/answer`), async (ansSnap) => {
+          const answer = ansSnap.val();
+          if (!answer?.type || !answer?.sdp || !hostPc) return;
+          if (hostPc.currentRemoteDescription) return;
+          await hostPc.setRemoteDescription(new RTCSessionDescription(answer));
+        });
+
+        const unSubViewerCandidates = onChildAdded(
+          ref(db, `sessions/${hostPin}/viewerCandidates`),
+          async (candSnap) => {
+            const c = candSnap.val();
+            if (!c || !hostPc) return;
+            try {
+              await hostPc.addIceCandidate(new RTCIceCandidate(c));
+            } catch (_) {}
+          }
+        );
+
+        hostUnsubs.push(unSubAnswer, unSubViewerCandidates);
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await set(ref(db, `sessions/${hostPin}/offer`), {
+          type: pc.localDescription.type,
+          sdp: pc.localDescription.sdp
+        });
+
+        if (captureMode === "display") {
+          setStatus(hostStatus, "Screen sharing started. Waiting for support viewer...");
+        } else {
+          setStatus(hostStatus, "Camera sharing started (iPhone fallback).", "ok");
+        }
+      } catch (err) {
+        setStatus(hostStatus, err.message || "Could not start sharing.", "error");
+        startHostBtn.disabled = false;
+        startCameraBtn.disabled = false;
+      }
+    }
+
+    async function stopHosting(fromTrackEnd = false) {
+      hostUnsubs.forEach((u) => {
+        try { u(); } catch (_) {}
+      });
+      hostUnsubs = [];
+
+      if (hostPc) {
+        try { hostPc.close(); } catch (_) {}
+      }
+      hostPc = null;
+
+      if (hostStream) {
+        hostStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
+        });
+      }
+      hostStream = null;
+      hostPreview.srcObject = null;
+
+      stopHostBtn.disabled = true;
+      startHostBtn.disabled = false;
+      startCameraBtn.disabled = false;
+
+      if (hostPin) {
+        try {
+          await remove(sessionRef(hostPin));
+        } catch (_) {}
+      }
+
+      if (fromTrackEnd) {
+        setStatus(hostStatus, "Sharing ended.", "ok");
+      } else {
+        setStatus(hostStatus, "Session stopped.", "ok");
+      }
+    }
+
+    createSessionBtn.addEventListener("click", createSession);
+    copyLinkBtn.addEventListener("click", copyHostLink);
+    viewerConnectBtn.addEventListener("click", connectViewer);
+    viewerDisconnectBtn.addEventListener("click", () => {
+      closeViewer();
+      setStatus(viewerStatus, "Disconnected.", "ok");
+    });
+
+    viewerPinInput.addEventListener("input", () => {
+      viewerPinInput.value = viewerPinInput.value.replace(/\D/g, "").slice(0, 4);
+    });
+
+    startHostBtn.addEventListener("click", () => startHosting("display"));
+    startCameraBtn.addEventListener("click", () => startHosting("camera"));
+    stopHostBtn.addEventListener("click", () => stopHosting(false));
+
+    window.addEventListener("beforeunload", () => {
+      closeViewer();
+      if (hostStream || hostPc) {
+        stopHosting(false);
+      }
+    });
+
+    const configReady = hasFirebaseConfig();
+    if (!configReady) {
+      disableAllButtons(true);
+      setStatus(
+        createStatus,
+        "Paste Firebase config in this file first, then refresh.",
+        "error"
+      );
+    } else {
+      setupCard.classList.add("hidden");
+    }
+
+    if (role === "host") {
+      showHostMode();
+      if (!canShareDisplay()) {
+        startHostBtn.classList.add("hidden");
+        startCameraBtn.classList.remove("hidden");
+        if (isIOSLike()) {
+          hostHelpText.textContent =
+            "iPhone browsers currently cannot share the full device screen from a normal web page. You can still share camera here, or use a native iOS helper app for true full-screen support.";
+          setStatus(hostStatus, "iPhone full-screen share is unavailable in-browser; camera fallback enabled.", "error");
+        } else {
+          hostHelpText.textContent =
+            "Full screen sharing is not available in this browser/context. Camera fallback is available.";
+        }
+      }
+      if (!hostPin || !hostSid) {
+        setStatus(hostStatus, "Invalid host link.", "error");
+        startHostBtn.disabled = true;
+        startCameraBtn.disabled = true;
+      }
+    } else {
+      showAgentMode();
+    }
+  </script>
+</body>
+</html>
